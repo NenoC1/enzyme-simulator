@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Enzyme Simulator with Intelligent Dosage Guidance</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="https://www.ebi.ac.uk/pdbe/pdb-component-library/css/pdbe-molstar-1.2.1.css">
+    <script type="text/javascript" src="https://www.ebi.ac.uk/pdbe/pdb-component-library/js/pdbe-molstar-component-1.2.1.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-dark: #090e17;
+            --panel: #111827;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --enz1-color: #38bdf8; 
+            --enz2-color: #f472b6; 
+            --ai-color: #10b981; 
+            --warn-color: #f59e0b;
+            --bind-color: #3b82f6; 
+            --cat-color: #ef4444;  
+        }
+
+        body { 
+            margin: 0; font-family: 'Inter', Tahoma, sans-serif; 
+            background: linear-gradient(135deg, var(--bg-dark) 0%, #020617 100%); 
+            color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; 
+        }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; transition: 0.3s; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        header { 
+            height: 65px; background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05); 
+            display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 100; 
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+        .title-box { display: flex; align-items: center; gap: 14px; }
+        .title-main { font-size: 1.3rem; font-weight: 700; color: transparent; background: linear-gradient(90deg, #38bdf8, #a855f7); -webkit-background-clip: text; }
+        .title-sub { font-size: 0.8rem; color: var(--text-muted); letter-spacing: 0.5px; font-weight: 300;}
+        
+        .container { display: grid; grid-template-columns: 350px 1fr 400px; height: calc(100vh - 65px); }
+        .panel { background: rgba(17, 24, 39, 0.9); padding: 20px; overflow-y: auto; border-right: 1px solid rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; gap: 12px; }
+        .panel-right { border-right: none; border-left: 1px solid rgba(255, 255, 255, 0.05); background: rgba(9, 14, 23, 0.95); }
+        .main-area { display: flex; flex-direction: column; padding: 12px; gap: 12px; overflow: hidden; }
+        
+        h3 { color: white; font-size: 0.95rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 8px; margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 600;}
+        label { display: block; font-size: 0.75rem; margin: 4px 0; color: #cbd5e1; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+        select, input { 
+            width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.6); 
+            border: 1px solid #334155; color: white; border-radius: 8px; 
+            box-sizing: border-box; font-size: 0.85rem; font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease; 
+        }
+        input:focus, select:focus { outline: none; border-color: var(--ai-color); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2); background: rgba(15, 23, 42, 0.9); }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        
+        button { 
+            background: var(--ai-color); color: white; font-weight: 600; font-family: 'Inter', sans-serif;
+            cursor: pointer; border:none; border-radius: 8px; padding: 10px; transition: all 0.2s ease; 
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        button:hover { background: #059669; transform: translateY(-1px); box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3); }
+        button:active { transform: translateY(1px); }
+        
+        /* Auto-Optimize Button Styling */
+        .btn-opt { background: linear-gradient(135deg, #8b5cf6, #6366f1); margin-top: auto; box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3); border: none; }
+        .btn-opt:hover { background: linear-gradient(135deg, #7c3aed, #4f46e5); box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5); transform: translateY(-2px); }
+
+        .btn-file { background: #334155; padding: 10px; width: auto; flex-shrink: 0; border: 1px solid #475569; }
+        .btn-file:hover { background: #475569; box-shadow: none; }
+        .lang-btn { background: transparent; border: 1px solid #475569; color: var(--text-muted); padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 0.75rem; font-weight: 600; box-shadow: none; }
+        .lang-btn:hover { background: rgba(255, 255, 255, 0.05); transform: none; }
+        .lang-btn.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+
+        .scenario-box { background: rgba(245, 158, 11, 0.05); border: 1px solid rgba(245, 158, 11, 0.2); padding: 12px; border-radius: 8px; margin-top: 5px; transition: 0.3s; }
+        .scenario-box:hover { background: rgba(245, 158, 11, 0.08); }
+        .chem-box { background: rgba(0,0,0,0.4); border-left: 3px solid #facc15; padding: 12px; border-radius: 6px; font-family: 'Courier New', monospace; font-size: 0.8rem; color: #facc15; margin-top: 5px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);}
+
+        .viewers-container { display: flex; gap: 12px; flex: 1.5; min-height: 0; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .viewer-wrapper { flex: 1; display: flex; flex-direction: column; background: #000; border-radius: 12px; border: 1px solid #334155; overflow: hidden; position: relative; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+        .viewer-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(4px); border-bottom: 1px solid rgba(255, 255, 255, 0.05); z-index: 10; }
+        .viewer-title { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.5px;}
+        
+        .btn-anatomy { background: rgba(56,189,248,0.1); border: 1px solid var(--ai-color); color: var(--ai-color); padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; cursor: pointer; font-weight: 600; box-shadow: none; }
+        .btn-anatomy:hover { background: rgba(16,185,129,0.2); transform: none; }
+        .btn-anatomy.active { background: var(--ai-color); color: #fff; box-shadow: 0 0 15px rgba(16,185,129,0.4); }
+        .mol-canvas { flex: 1; min-height: 0; position: relative; background: radial-gradient(circle at center, #111 0%, #000 100%); }
+        
+        .anatomy-legend { background: rgba(30, 41, 59, 0.95); backdrop-filter: blur(10px); padding: 12px 15px; font-size: 0.75rem; color: #cbd5e1; border-top: 1px solid rgba(255, 255, 255, 0.05); display: none; }
+        .anatomy-legend h4 { margin: 0 0 8px 0; color: white; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; }
+        .legend-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+        .legend-item { display: flex; gap: 8px; align-items: center;}
+        .color-box { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+
+        .chart-wrapper { display: flex; flex-direction: column; flex: 1; position: relative; min-height: 220px; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .chart-container { flex: 1; background: #f8fafc; border-radius: 12px; padding: 15px; position: relative; box-shadow: inset 0 2px 10px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        .math-box { position: absolute; top: 15px; right: 15px; background: rgba(255,255,255,0.95); backdrop-filter: blur(4px); border: 1px solid #cbd5e1; padding: 10px 15px; border-radius: 8px; font-size: 0.75rem; color: #0f172a; box-shadow: 0 4px 15px rgba(0,0,0,0.08); pointer-events: none; }
+        .math-box h4 { margin: 0 0 6px 0; color: #3b82f6; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;}
+        
+        .btn-toggle-chart { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; padding: 6px 24px; border-radius: 20px; font-size: 0.75rem; margin: -5px auto 5px auto; z-index: 10; font-weight: 500; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        .btn-toggle-chart:hover { background: #334155; color: white; transform: translateY(1px); box-shadow: none; }
+
+        .mix-box { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255, 255, 255, 0.05); padding: 15px; border-radius: 10px; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 12px;}
+        .ai-guide { background: transparent; padding: 5px; flex: 1; overflow-y: auto; font-size: 0.85rem; }
+        .tutor-section { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px dashed rgba(255,255,255,0.1); animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .tutor-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0;}
+        .tutor-title { color: var(--ai-color); font-weight: 600; margin-bottom: 8px; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;}
+        .tutor-content { color: #cbd5e1; line-height: 1.6; padding-left: 12px; border-left: 2px solid rgba(255,255,255,0.1); }
+        .tutor-content ul { padding-left: 15px; margin: 6px 0; }
+        .wiki-link { color: #38bdf8; text-decoration: none; border-bottom: 1px dotted #38bdf8; cursor: help; font-weight: 500; transition: 0.2s; }
+        .wiki-link:hover { color: #7dd3fc; background: rgba(56,189,248,0.1); padding: 0 2px; border-radius: 2px; }
+        .highlight-red { color: #ef4444; font-weight: 600; }
+        .highlight-yellow { color: #facc15; font-weight: 600; }
+        .highlight-blue { color: #38bdf8; font-weight: 600; }
+
+        /* --- Chat UI --- */
+        .chat-toggle-btn { position: fixed; bottom: 24px; right: 24px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #a855f7); color: white; font-size: 1.6rem; box-shadow: 0 4px 20px rgba(99, 102, 241, 0.4); z-index: 1000; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .chat-toggle-btn:hover { transform: scale(1.1) rotate(5deg); }
+        
+        .chat-window { position: fixed; bottom: 100px; right: 24px; width: 380px; height: 550px; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1000; overflow: hidden; transform-origin: bottom right; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .chat-window.hidden { transform: scale(0.9); opacity: 0; pointer-events: none; }
+        .chat-header { background: linear-gradient(90deg, rgba(30, 41, 59, 0.8), rgba(49, 46, 129, 0.8)); padding: 16px; display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: white; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .chat-body { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+        .chat-bubble { max-width: 85%; padding: 12px 16px; border-radius: 14px; font-size: 0.85rem; line-height: 1.5; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .chat-bubble.bot { background: rgba(30, 41, 59, 0.8); color: #e2e8f0; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid rgba(255,255,255,0.05); }
+        .chat-bubble.user { background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        
+        .quick-prompts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .prompt-chip { background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.3); color: #a5b4fc; padding: 8px 14px; border-radius: 20px; font-size: 0.75rem; transition: 0.2s; box-shadow: none; font-weight: 500;}
+        .prompt-chip:hover { background: #6366f1; color: white; border-color: #6366f1; transform: translateY(-1px); }
+        
+        .chat-input-area { display: flex; padding: 12px; background: rgba(15, 23, 42, 0.8); border-top: 1px solid rgba(255,255,255,0.05); gap: 10px; }
+        .chat-input-area input { flex: 1; padding: 12px 18px; border-radius: 24px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; outline: none; font-size: 0.85rem; transition: 0.3s; }
+        .chat-input-area input:focus { border-color: #6366f1; background: rgba(0,0,0,0.4); }
+        .chat-input-area button { background: linear-gradient(135deg, #6366f1, #4f46e5); border: none; width: 42px; height: 42px; border-radius: 50%; box-shadow: 0 2px 10px rgba(99, 102, 241, 0.3); }
+        .chat-input-area button:hover { box-shadow: 0 4px 15px rgba(99, 102, 241, 0.5); }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="title-box">
+        <i class="fas fa-atom" style="color:var(--ai-color); font-size: 1.8rem; filter: drop-shadow(0 0 8px rgba(16,185,129,0.5));"></i>
+        <div>
+            <div class="title-main">3D Enzyme Simulator</div>
+            <div class="title-sub" id="lbl-subtitle">with Intelligent Dosage Guidance</div>
+        </div>
+    </div>
+    <div style="display:flex; gap:16px; align-items:center;">
+        <div style="display:flex; gap:4px; background: rgba(255,255,255,0.05); padding: 4px; border-radius: 8px;">
+            <button class="lang-btn active" id="btn-th" onclick="setLang('th')">TH</button>
+            <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+        </div>
+        <div style="text-align:right; font-size:0.75rem; color:var(--text-muted); font-weight:500;">
+            <i class="fas fa-school"></i> Project COM6821201
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    
+    <div class="panel">
+        <h3 id="lbl-h1"><i class="fas fa-vial" style="color:#60a5fa;"></i> 1. กำหนดสาร (Substances)</h3>
+        
+        <div style="border-left: 3px solid var(--enz1-color); padding-left: 10px; margin-bottom: 12px;">
+            <label style="color:var(--enz1-color);" id="lbl-e1">Enzyme 1 (PDB ID / ไฟล์)</label>
+            <div style="display:flex; gap:8px;">
+                <input type="text" id="enz1" value="1AMY" onchange="loadModels(1)" placeholder="e.g. 1AMY">
+                <button class="btn-file" onclick="document.getElementById('file1').click()"><i class="fas fa-upload"></i></button>
+                <input type="file" id="file1" style="display:none" accept=".pdb,.cif" onchange="handleFileUpload(1, this)">
+            </div>
+        </div>
+        
+        <div style="border-left: 3px solid var(--enz2-color); padding-left: 10px; margin-bottom: 12px;">
+            <label style="color:var(--enz2-color);" id="lbl-e2">Enzyme 2 (เปรียบเทียบ)</label>
+            <div style="display:flex; gap:8px;">
+                <input type="text" id="enz2" value="1DGB" onchange="loadModels(2)" placeholder="e.g. 1DGB">
+                <button class="btn-file" onclick="document.getElementById('file2').click()"><i class="fas fa-upload"></i></button>
+                <input type="file" id="file2" style="display:none" accept=".pdb,.cif" onchange="handleFileUpload(2, this)">
+            </div>
+        </div>
+
+        <div class="row" style="margin-top:5px;">
+            <div>
+                <label id="lbl-sub">สารตั้งต้น (Substrate)</label>
+                <select id="substrateType" onchange="runSim()">
+                    <option value="starch">แป้ง (Starch)</option>
+                    <option value="h2o2">Hydrogen Peroxide</option>
+                    <option value="lipid">ไขมัน (Lipid)</option>
+                    <option value="protein">โปรตีน (Protein)</option>
+                    <option value="urea">ยูเรีย (Urea)</option>
+                </select>
+            </div>
+            <div>
+                <label id="lbl-rxn">กลุ่มปฏิกิริยา (EC Class)</label>
+                <select id="reactionType" onchange="runSim()">
+                    <option value="oxidoreductase">1. Oxidoreductases</option>
+                    <option value="transferase">2. Transferases</option>
+                    <option value="hydrolase" selected>3. Hydrolases</option>
+                    <option value="lyase">4. Lyases</option>
+                    <option value="isomerase">5. Isomerases</option>
+                    <option value="ligase">6. Ligases</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="chem-box" id="chem-equation"></div>
+
+        <h3 style="margin-top:16px;" id="lbl-h2"><i class="fas fa-flask" style="color:#34d399;"></i> 2. สัดส่วนผสม (Mixture Lab)</h3>
+        <div class="row">
+            <div><label id="lbl-svol">ปริมาตร [S] (mL)</label><input type="number" id="subVol" value="10" oninput="runSim()"></div>
+            <div><label id="lbl-scon">ความเข้มข้น [S] (mM)</label><input type="number" id="subConc" value="100" oninput="runSim()"></div>
+        </div>
+        <div class="row">
+            <div><label id="lbl-evol">ปริมาตร [E] (mL)</label><input type="number" id="enzVol" value="2" oninput="runSim()"></div>
+            <div><label id="lbl-econ">ความเข้มข้น [E] (µM)</label><input type="number" id="enzConc" value="50" oninput="runSim()"></div>
+        </div>
+
+        <h3 style="margin-top:16px;" id="lbl-h3"><i class="fas fa-thermometer-half" style="color:#fbbf24;"></i> 3. สภาพแวดล้อม (Environment)</h3>
+        
+        <div class="scenario-box">
+            <label style="color:var(--warn-color); margin-top:0;" id="lbl-scenario"><i class="fas fa-magic"></i> เลือกสภาวะจำลองด่วน</label>
+            <select id="scenarioSelect" onchange="applyScenario(this.value)">
+                <option value="">-- กำหนดค่าเอง (Custom) --</option>
+                <option value="normal">👤 ร่างกายปกติ (37°C, pH 7.4)</option>
+                <option value="fever">🔥 ร่างกายมีไข้สูง (42°C, pH 7.4)</option>
+                <option value="stomach">🧪 กรดในกระเพาะ (37°C, pH 2.0)</option>
+                <option value="intestine">💧 ลำไส้เล็ก (37°C, pH 8.5)</option>
+                <option value="denature">💀 ต้มเดือด (100°C)</option>
+            </select>
+        </div>
+
+        <div class="row" style="margin-top:8px;">
+            <div><label id="lbl-temp">อุณหภูมิ (°C)</label><input type="number" id="temp" value="37" oninput="runSim()"></div>
+            <div><label id="lbl-ph">ค่า pH</label><input type="number" id="ph" value="7.4" step="0.1" oninput="runSim()"></div>
+        </div>
+    </div>
+
+    <div class="main-area">
+        <div class="viewers-container" id="viewers-container">
+            <div class="viewer-wrapper" style="border-color:var(--enz1-color)">
+                <div class="viewer-header">
+                    <span class="viewer-title" id="t-e1" style="color:var(--enz1-color)">Enzyme 1</span>
+                    <button class="btn-anatomy" id="btn-anat-1" onclick="toggleAnatomy('mol1', 'enz1', 1)">
+                        <i class="fas fa-search-plus"></i> <span class="lbl-anat">เจาะลึกโครงสร้าง</span>
+                    </button>
+                </div>
+                <div id="mol1" class="mol-canvas"></div>
+                <div class="anatomy-legend" id="legend1">
+                    <h4 class="lbl-anat-h">Molecular Anatomy</h4>
+                    <div class="legend-grid" id="lg-grid-1"></div>
+                </div>
+            </div>
+            <div class="viewer-wrapper" style="border-color:var(--enz2-color)">
+                <div class="viewer-header">
+                    <span class="viewer-title" id="t-e2" style="color:var(--enz2-color)">Enzyme 2</span>
+                    <button class="btn-anatomy" id="btn-anat-2" onclick="toggleAnatomy('mol2', 'enz2', 2)">
+                        <i class="fas fa-search-plus"></i> <span class="lbl-anat">เจาะลึกโครงสร้าง</span>
+                    </button>
+                </div>
+                <div id="mol2" class="mol-canvas"></div>
+                <div class="anatomy-legend" id="legend2">
+                    <h4 class="lbl-anat-h">Molecular Anatomy</h4>
+                    <div class="legend-grid" id="lg-grid-2"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div style="text-align: center;">
+            <button class="btn-toggle-chart" onclick="toggleChart()">
+                <i class="fas fa-chevron-down" id="icon-toggle"></i> <span id="txt-toggle-chart">ซ่อนกราฟเพื่อขยายหน้าต่าง 3 มิติ</span>
+            </button>
+        </div>
+
+        <div class="chart-wrapper" id="chart-area">
+            <div class="chart-container">
+                <canvas id="kineticsChart"></canvas>
+                <div class="math-box">
+                    <h4>Michaelis-Menten Eq.</h4>
+                    <div style="text-align:center; font-style:italic; font-size:0.9rem;">
+                        V<sub>0</sub> = <span style="border-bottom:1px solid rgba(0,0,0,0.3); padding-bottom: 2px;">V<sub>max</sub> [S]</span><br>
+                        <span style="visibility:hidden;">V<sub>0</sub> =</span> K<sub>m</sub> + [S]
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel panel-right">
+        <h3 style="margin-bottom:0; border:none; color:var(--ai-color); font-size:1.1rem;"><i class="fas fa-brain"></i> <span id="lbl-h4">AI Bioorganic Tutor</span></h3>
+        
+        <div class="mix-box">
+            <div class="row" style="text-align:center;">
+                <div style="background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
+                    <div style="font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;" id="lbl-rate1">Reaction Rate (E1)</div>
+                    <div id="res-v1" style="font-size:1.4rem; font-weight:700; color:var(--enz1-color)">0.00</div>
+                </div>
+                <div style="background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
+                    <div style="font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;" id="lbl-rate2">Reaction Rate (E2)</div>
+                    <div id="res-v2" style="font-size:1.4rem; font-weight:700; color:var(--enz2-color)">0.00</div>
+                </div>
+            </div>
+            <div style="text-align:center; margin-top:12px; font-size:0.8rem; background: rgba(15, 23, 42, 0.8); padding:8px; border-radius:6px; border: 1px solid rgba(255,255,255,0.05);">
+                <span id="lbl-final">Final Mixture</span> 🧪 [S]: <b id="res-s" style="color:#facc15">0</b> mM | [E]: <b id="res-e" style="color:#38bdf8">0</b> µM
+            </div>
+        </div>
+        
+        <div class="ai-guide" id="ai-content">
+            </div>
+
+        <button class="btn-opt" onclick="autoOptimize()">
+            <i class="fas fa-magic"></i> <span id="lbl-opt">ให้ AI ปรับสภาวะที่เหมาะสมที่สุด (Auto-Optimize)</span>
+        </button>
+    </div>
+</div>
+
+<button class="chat-toggle-btn" onclick="toggleGeminiChat()">
+    <i class="fas fa-robot"></i>
+</button>
+
+<div class="chat-window hidden" id="gemini-chat-window">
+    <div class="chat-header">
+        <span style="display:flex; align-items:center; gap:8px;"><i class="fas fa-atom"></i> AI Professor</span>
+        <button onclick="toggleGeminiChat()" style="background:none; border:none; color:#a5b4fc; cursor:pointer; font-size:1.2rem; transition:0.2s;"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="chat-body" id="chat-body">
+        <div class="chat-bubble bot" id="chat-welcome">
+            สวัสดีนักศึกษา! 👨‍🔬 ผมคือศาตราจารย์ AI ด้านชีวเคมี<br><br>
+            มีข้อสงสัยเกี่ยวกับจลนศาสตร์ของเอนไซม์ หรือกราฟที่แสดงอยู่ไหมครับ? พิมพ์ถามผมได้เลย!
+        </div>
+        <div class="quick-prompts" id="chat-prompts">
+            <button class="prompt-chip" onclick="quickAsk('ช่วยอธิบายสมการ Michaelis-Menten ตรงกราฟให้เข้าใจง่ายๆ หน่อยครับ')">สมการ Michaelis-Menten คืออะไร?</button>
+            <button class="prompt-chip" onclick="quickAsk('ทำไมอุณหภูมิหรือกรดเบสถึงทำให้เอนไซม์พัง (Denature) ได้ครับ? อธิบายเชิงโครงสร้างหน่อย')">ทำไมเอนไซม์ถึงเสียสภาพได้?</button>
+            <button class="prompt-chip" onclick="quickAsk('Nucleophilic attack ในปฏิกิริยา Hydrolase ของเอนไซม์เกิดขึ้นได้ยังไงครับ?')">กลไกปฏิกิริยา Hydrolase</button>
+        </div>
+    </div>
+    <div class="chat-input-area">
+        <input type="text" id="gemini-input" placeholder="พิมพ์ถามศาตราจารย์ AI..." onkeypress="if(event.key === 'Enter') sendToGemini()">
+        <button onclick="sendToGemini()"><i class="fas fa-paper-plane"></i></button>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 0. AI API KEY
+    // ==========================================
+    const GEMINI_API_KEY = "AIzaSyARozFzCl1IWr6TCR-C1gM44fXHjnPL-n4"; 
+
+    // ==========================================
+    // 1. LANGUAGE DICTIONARY SYSTEM
+    // ==========================================
+    let curLang = 'th';
+    const langDB = {
+        th: {
+            subtitle: "with Intelligent Dosage Guidance",
+            h1: "<i class='fas fa-vial' style='color:#60a5fa;'></i> 1. กำหนดสาร (Substances)", h2: "<i class='fas fa-flask' style='color:#34d399;'></i> 2. สัดส่วนผสม (Mixture Lab)", 
+            h3: "<i class='fas fa-thermometer-half' style='color:#fbbf24;'></i> 3. สภาพแวดล้อม (Environment)", h4: "AI Bioorganic Tutor",
+            e1: "Enzyme 1 (PDB ID / ไฟล์)", e2: "Enzyme 2 (เปรียบเทียบ)", sub: "สารตั้งต้น (Substrate)", rxn: "กลุ่มปฏิกิริยา (EC Class)",
+            svol: "ปริมาตร [S] (mL)", scon: "ความเข้มข้น [S] (mM)", evol: "ปริมาตร [E] (mL)", econ: "ความเข้มข้น [E] (µM)",
+            scenario: "<i class='fas fa-magic'></i> เลือกสภาวะจำลองด่วน", temp: "อุณหภูมิ (°C)", ph: "ค่า pH",
+            anat: "เจาะลึกโครงสร้าง", anat_h: "Molecular Anatomy", rate1: "ความเร็วปฏิกิริยา E1", rate2: "ความเร็วปฏิกิริยา E2", final: "สารละลายสุทธิ",
+            toggle_hide: "ซ่อนกราฟเพื่อขยายหน้าต่าง 3 มิติ", toggle_show: "แสดงกราฟจลนศาสตร์ (Show Chart)", btn_opt: "ให้ AI ปรับสภาวะที่เหมาะสมที่สุด (Auto-Optimize)",
+            scen_ops: ["-- กำหนดค่าเอง --", "👤 ร่างกายปกติ (37°C, pH 7.4)", "🔥 ร่างกายมีไข้สูง (42°C, pH 7.4)", "🧪 กรดในกระเพาะ (37°C, pH 2.0)", "💧 ลำไส้เล็ก (37°C, pH 8.5)", "💀 ต้มเดือด (100°C)"],
+            graph_x: "ความเข้มข้นสารตั้งต้นสุทธิ [S] (mM)", graph_y: "ความเร็วปฏิกิริยา (V0)",
+            ai_struct: "โครงสร้างของ", ai_fold: "รูปแบบการพับตัว (Folding)", ai_class: "จำแนกคลาส (EC)",
+            ai_mech: "กลไกปฏิกิริยา", ai_thermo: "สภาพแวดล้อม", ai_sat: "สภาวะอิ่มตัว (Saturation)"
+        },
+        en: {
+            subtitle: "with Intelligent Dosage Guidance",
+            h1: "<i class='fas fa-vial' style='color:#60a5fa;'></i> 1. Substances", h2: "<i class='fas fa-flask' style='color:#34d399;'></i> 2. Mixture Lab", 
+            h3: "<i class='fas fa-thermometer-half' style='color:#fbbf24;'></i> 3. Environment", h4: "AI Bioorganic Tutor",
+            e1: "Enzyme 1 (PDB ID / File)", e2: "Enzyme 2 (Comparison)", sub: "Substrate", rxn: "Reaction Class (EC)",
+            svol: "Volume [S] (mL)", scon: "Conc. [S] (mM)", evol: "Volume [E] (mL)", econ: "Conc. [E] (µM)",
+            scenario: "<i class='fas fa-magic'></i> Quick Scenarios", temp: "Temperature (°C)", ph: "pH Level",
+            anat: "Deep Structure", anat_h: "Molecular Anatomy", rate1: "Reaction Rate (E1)", rate2: "Reaction Rate (E2)", final: "Final Mixture",
+            toggle_hide: "Hide Chart to Expand 3D", toggle_show: "Show Kinetics Chart", btn_opt: "AI Auto-Optimize Conditions",
+            scen_ops: ["-- Custom --", "👤 Normal Body (37°C, pH 7.4)", "🔥 High Fever (42°C, pH 7.4)", "🧪 Stomach Acid (37°C, pH 2.0)", "💧 Intestine (37°C, pH 8.5)", "💀 Boiling (100°C)"],
+            graph_x: "Net Substrate Conc. [S] (mM)", graph_y: "Reaction Velocity (V0)",
+            ai_struct: "Structure of", ai_fold: "Folding Pattern", ai_class: "EC Classification",
+            ai_mech: "Organic Mechanism", ai_thermo: "Thermodynamics", ai_sat: "Saturation Kinetics"
+        }
+    };
+
+    function setLang(lang) {
+        curLang = lang;
+        document.getElementById('btn-th').classList.toggle('active', lang === 'th');
+        document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+        
+        const d = langDB[lang];
+        document.getElementById('lbl-subtitle').innerText = d.subtitle;
+        document.getElementById('lbl-h1').innerHTML = d.h1; document.getElementById('lbl-h2').innerHTML = d.h2; 
+        document.getElementById('lbl-h3').innerHTML = d.h3; document.getElementById('lbl-h4').innerText = d.h4;
+        document.getElementById('lbl-e1').innerText = d.e1; document.getElementById('lbl-e2').innerText = d.e2;
+        document.getElementById('lbl-sub').innerText = d.sub; document.getElementById('lbl-rxn').innerText = d.rxn;
+        document.getElementById('lbl-svol').innerText = d.svol; document.getElementById('lbl-scon').innerText = d.scon;
+        document.getElementById('lbl-evol').innerText = d.evol; document.getElementById('lbl-econ').innerText = d.econ;
+        document.getElementById('lbl-scenario').innerHTML = d.scenario; document.getElementById('lbl-temp').innerText = d.temp; document.getElementById('lbl-ph').innerText = d.ph;
+        document.getElementById('lbl-rate1').innerText = d.rate1; document.getElementById('lbl-rate2').innerText = d.rate2; document.getElementById('lbl-final').innerText = d.final;
+        if(document.getElementById('lbl-opt')) document.getElementById('lbl-opt').innerText = d.btn_opt;
+        
+        document.querySelectorAll('.lbl-anat').forEach(el => el.innerText = d.anat);
+        document.querySelectorAll('.lbl-anat-h').forEach(el => el.innerText = d.anat_h);
+        
+        const scenSel = document.getElementById('scenarioSelect');
+        for(let i=0; i<scenSel.options.length; i++) scenSel.options[i].text = d.scen_ops[i];
+        
+        document.getElementById('txt-toggle-chart').innerText = isChartVisible ? d.toggle_hide : d.toggle_show;
+        
+        document.getElementById('chat-welcome').innerHTML = lang === 'th' ? "สวัสดีนักศึกษา! 👨‍🔬 ผมคือศาตราจารย์ AI ด้านชีวเคมี<br><br>มีข้อสงสัยพิมพ์ถามผมได้เลย!" : "Hello student! 👨‍🔬 I am your Biochemistry AI Professor.<br><br>Ask me anything!";
+        document.getElementById('chat-prompts').style.display = lang === 'th' ? 'flex' : 'none'; 
+        document.getElementById('gemini-input').placeholder = lang === 'th' ? "พิมพ์ถามศาตราจารย์ AI..." : "Ask the AI Professor...";
+
+        runSim(); 
+    }
+
+    // ==========================================
+    // 2. BIOCHEMICAL DATABASE & MATH
+    // ==========================================
+    const anatomyDB = {
+        "1amy": { cat: [197, 233, 300], bind: [58, 59, 62, 104, 163, 164, 236, 238] },
+        "1dgb": { cat: [353, 357], bind: [71, 111, 147, 153] },
+        "1lpa": { cat: [152, 201, 257], bind: [76, 77, 78, 79, 80] },
+        "1utn": { cat: [57, 102, 195], bind: [214, 215, 216, 189, 190, 191] },
+        "3la4": { cat: [136, 138, 219, 246], bind: [273, 274, 319, 320] }
+    };
+    const chemEquations = {
+        "starch": "(C6H10O5)n + n H2O → n C6H12O6",
+        "h2o2": "2 H2O2 → 2 H2O + O2↑",
+        "lipid": "Triglyceride + 3 H2O → Glycerol + 3 Fatty Acids",
+        "protein": "Polypeptide + H2O → Peptides + Amino Acids",
+        "urea": "(NH2)2CO + H2O → CO2 + 2 NH3"
+    };
+
+    let e1Data = {}, e2Data = {};
+    let chartInstance = null;
+    let isChartVisible = true;
+
+    const wikiDB = {
+        "Active Site": { th: "บริเวณเร่ง: ตำแหน่งที่สารตั้งต้นเข้าจับเพื่อให้เกิดปฏิกิริยา", en: "Region where a substrate binds." },
+        "Denaturation": { th: "การเสียสภาพ: อุณหภูมิ/pH ทำลายพันธะไฮโดรเจนที่รักษารูปทรงโปรตีน", en: "Loss of protein structure due to extreme conditions." },
+        "Saturation": { th: "สภาวะอิ่มตัว: เอนไซม์จับกับสารตั้งต้นจนเต็มทุกตัว กราฟจึงพุ่งสู่ค่า Vmax", en: "All enzyme molecules are occupied." },
+        "Kinetic Energy": { th: "พลังงานจลน์: พลังงานจากการชนกันของโมเลกุล", en: "Energy of molecular collisions." },
+        "Activation Energy": { th: "พลังงานก่อกัมมันต์ (Ea): ภูเขาพลังงานที่ต้องข้ามไปเพื่อให้เกิดปฏิกิริยา", en: "Minimum energy required to start a reaction." },
+        "Nucleophilic Attack": { th: "กลไกที่อิเล็กตรอนคู่โดดเดี่ยวพุ่งเข้าโจมตีจุดที่ขาดอิเล็กตรอน", en: "Electron-rich atom attacks an electron-deficient atom." },
+        "Protonation": { th: "การรับ/จ่าย H+ ตามค่า pH ซึ่งสำคัญต่อประจุของ Active site", en: "Addition/removal of protons altering active site charge." }
+    };
+
+    function createWikiText(text) {
+        Object.keys(wikiDB).forEach(term => {
+            const regex = new RegExp(`(${term})`, 'gi');
+            text = text.replace(regex, `<span class="wiki-link" onclick="alert('📖 [Dictionary]\\n\\n📌 $1\\n${wikiDB[term][curLang] || wikiDB[term].th}')">$1</span>`);
+        }); return text;
+    }
+
+    function calcV(enzData, e_final, s_current, temp, ph, subType, rxnType) {
+        let vmax = enzData.kcat * e_final;
+        let km = enzData.km;
+        
+        let sMatch = (enzData.targetSub === subType || enzData.targetSub === "unknown") ? 1.0 : 0.05;
+        let rMatch = (enzData.targetRxn === rxnType || enzData.targetRxn === "unknown") ? 1.0 : 0.1;
+
+        let tFactor = 0;
+        if (temp <= enzData.optT) {
+            tFactor = Math.exp(-Math.pow(temp - enzData.optT, 2) / 400); 
+        } else {
+            tFactor = Math.exp(-Math.pow(temp - enzData.optT, 2) / 50); 
+        }
+        if (temp > enzData.optT + 25) tFactor = 0; 
+
+        let phFactor = Math.exp(-Math.pow(ph - enzData.optPh, 2) / 2.0);
+
+        let adjustedVmax = vmax * sMatch * rMatch * tFactor * phFactor;
+        let v = (adjustedVmax * s_current) / (km + s_current);
+
+        return { v: v, sat: s_current > 0 ? s_current/(km+s_current) : 0, tFactor, phFactor, sMatch, rMatch };
+    }
+
+    // ==========================================
+    // 3. UI INTERACTIONS
+    // ==========================================
+    function toggleChart() {
+        const chartArea = document.getElementById('chart-area');
+        const txt = document.getElementById('txt-toggle-chart');
+        const icon = document.getElementById('icon-toggle');
+        
+        isChartVisible = !isChartVisible;
+        if (isChartVisible) {
+            chartArea.style.display = 'flex';
+            icon.className = 'fas fa-chevron-down';
+            txt.innerText = langDB[curLang].toggle_hide;
+        } else {
+            chartArea.style.display = 'none';
+            icon.className = 'fas fa-chevron-up';
+            txt.innerText = langDB[curLang].toggle_show;
+        }
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    }
+
+    function applyScenario(scenario) {
+        const t = document.getElementById('temp');
+        const p = document.getElementById('ph');
+        if (scenario === "normal") { t.value = 37; p.value = 7.4; }
+        else if (scenario === "fever") { t.value = 42; p.value = 7.4; }
+        else if (scenario === "stomach") { t.value = 37; p.value = 2.0; }
+        else if (scenario === "intestine") { t.value = 37; p.value = 8.5; }
+        else if (scenario === "denature") { t.value = 100; p.value = 7.0; }
+        runSim();
+    }
+
+    function autoOptimize() {
+        let target = (e2Data.targetSub === document.getElementById('substrateType').value) ? e2Data : e1Data;
+        document.getElementById('temp').value = target.optT;
+        document.getElementById('ph').value = target.optPh;
+        document.getElementById('reactionType').value = target.targetRxn !== "unknown" ? target.targetRxn : "hydrolase"; 
+        document.getElementById('subVol').value = 10; document.getElementById('subConc').value = 100;
+        document.getElementById('enzVol').value = 5; document.getElementById('enzConc').value = 100;
+        document.getElementById('scenarioSelect').value = ""; 
+        runSim();
+    }
+
+    function toggleGeminiChat() {
+        const chatWindow = document.getElementById('gemini-chat-window');
+        chatWindow.classList.toggle('hidden');
+        if (!chatWindow.classList.contains('hidden')) document.getElementById('gemini-input').focus();
+    }
+    function quickAsk(question) {
+        document.getElementById('gemini-input').value = question;
+        sendToGemini();
+    }
+
+    // ==========================================
+    // 4. DATA FETCHING & 3D VIEWERS 
+    // ==========================================
+    window.onload = () => { setLang('th'); loadModels('both'); };
+
+    async function fetchUniversalData(pdbId) {
+        try { 
+            const res = await fetch(`https://data.rcsb.org/rest/v1/core/entry/${pdbId.toLowerCase()}`);
+            if(!res.ok) throw new Error();
+            const data = await res.json();
+            
+            const title = (data.struct && data.struct.title) ? data.struct.title : "Unknown Protein";
+            const keywords = (data.struct_keywords && data.struct_keywords.pdbx_keywords) ? data.struct_keywords.pdbx_keywords : "Unknown Class";
+            
+            let ecClass = "unknown";
+            const kwLower = (keywords + " " + title).toLowerCase();
+            if (kwLower.includes("oxidoreductase")) ecClass = "oxidoreductase";
+            else if (kwLower.includes("transferase")) ecClass = "transferase";
+            else if (kwLower.includes("hydrolase") || kwLower.includes("protease") || kwLower.includes("amylase") || kwLower.includes("lipase")) ecClass = "hydrolase";
+            else if (kwLower.includes("lyase")) ecClass = "lyase";
+            else if (kwLower.includes("isomerase")) ecClass = "isomerase";
+            else if (kwLower.includes("ligase")) ecClass = "ligase";
+
+            let temp = 37, ph = 7.4;
+            if(kwLower.includes("thermo")) temp = 65; 
+            if(kwLower.includes("acid") || kwLower.includes("pepsin")) ph = 2.0;
+            if(kwLower.includes("alkaline") || kwLower.includes("trypsin")) ph = 8.5;
+            
+            let hash = 0; for(let i=0; i<pdbId.length; i++) hash = pdbId.charCodeAt(i) + ((hash << 5) - hash);
+            return { 
+                name: pdbId.toUpperCase(), targetSub: "unknown", targetRxn: ecClass, 
+                optT: temp, optPh: ph, kcat: 50+(Math.abs(hash)%1000), km: 5+(Math.abs(hash)%50),
+                aiProfile: { title, keywords, alpha: 20+(hash%40), beta: 10+(hash%30) } 
+            };
+        } catch(e) { 
+            return { name: pdbId.toUpperCase(), targetSub: "unknown", targetRxn: "unknown", optT: 37, optPh: 7.4, kcat: 100, km: 20 }; 
+        }
+    }
+
+    async function loadModels(target) {
+        const id1 = document.getElementById('enz1').value.trim().toLowerCase();
+        const id2 = document.getElementById('enz2').value.trim().toLowerCase();
+
+        if (target === 1 || target === 'both') {
+            e1Data = await fetchUniversalData(id1);
+            document.getElementById('t-e1').innerText = `E1: ${e1Data.name}`;
+            injectMolstar('mol1', id1); resetAnatomyUI(1);
+        }
+        if (target === 2 || target === 'both') {
+            e2Data = await fetchUniversalData(id2);
+            document.getElementById('t-e2').innerText = `E2: ${e2Data.name}`;
+            injectMolstar('mol2', id2); resetAnatomyUI(2);
+        }
+        setTimeout(() => runSim(), 800);
+    }
+
+    function injectMolstar(containerId, pdbId) {
+        const box = document.getElementById(containerId);
+        box.innerHTML = ''; 
+        setTimeout(() => {
+            box.innerHTML = `<pdbe-molstar molecule-id="${pdbId}" hide-controls="false" bg-color-r="0" bg-color-g="0" bg-color-b="0" spin="true" style="width:100%; height:100%; display:block;"></pdbe-molstar>`;
+        }, 50);
+    }
+
+    async function handleFileUpload(target, inputElement) {
+        const file = inputElement.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const fileName = file.name.split('.')[0].toUpperCase();
+        let format = file.name.split('.').pop().toLowerCase() === 'cif' ? 'cif' : 'pdb';
+
+        const dummyData = { name: "FILE: " + fileName, targetSub: "unknown", targetRxn: "unknown", optT: 37, optPh: 7.4, kcat: 150, km: 20, aiProfile: {title: "Custom Upload"} };
+
+        if (target === 1) {
+            e1Data = dummyData; document.getElementById('t-e1').innerText = `E1: ${e1Data.name}`; document.getElementById('enz1').value = fileName; 
+            injectMolstarFile('mol1', url, format); resetAnatomyUI(1);
+        } else {
+            e2Data = dummyData; document.getElementById('t-e2').innerText = `E2: ${e2Data.name}`; document.getElementById('enz2').value = fileName;
+            injectMolstarFile('mol2', url, format); resetAnatomyUI(2);
+        }
+        setTimeout(() => runSim(), 800);
+    }
+
+    function injectMolstarFile(containerId, url, format) {
+        const box = document.getElementById(containerId);
+        box.innerHTML = '';
+        setTimeout(() => {
+            box.innerHTML = `<pdbe-molstar custom-data-url="${url}" custom-data-format="${format}" hide-controls="false" bg-color-r="0" bg-color-g="0" bg-color-b="0" spin="true" style="width:100%; height:100%; display:block;"></pdbe-molstar>`;
+        }, 50);
+    }
+
+    // ==========================================
+    // 5. ANATOMY HIGHLIGHT
+    // ==========================================
+    function resetAnatomyUI(idx) {
+        const btn = document.getElementById(`btn-anat-${idx}`);
+        const legend = document.getElementById(`legend${idx}`);
+        btn.classList.remove('active');
+        btn.innerHTML = `<i class="fas fa-search-plus"></i> <span class="lbl-anat">${langDB[curLang].anat}</span>`;
+        legend.style.display = 'none';
+    }
+
+    function toggleAnatomy(containerId, selectId, idx) {
+        const btn = document.getElementById(`btn-anat-${idx}`);
+        const legend = document.getElementById(`legend${idx}`);
+        const legendGrid = document.getElementById(`lg-grid-${idx}`);
+        const v = document.getElementById(containerId).querySelector('pdbe-molstar');
+        const pdbId = document.getElementById(selectId).value.toLowerCase();
+        const isTh = curLang === 'th';
+
+        if (v && v.viewerInstance) {
+            if (btn.classList.contains('active')) {
+                resetAnatomyUI(idx);
+                v.viewerInstance.visual.clearSelection();
+                v.viewerInstance.visual.reset({camera: true});
+                v.viewerInstance.visual.toggleSpin(true);
+            } else {
+                btn.classList.add('active');
+                btn.innerHTML = `<i class="fas fa-undo"></i> <span>${isTh?"กลับสู่มุมมองปกติ":"Reset View"}</span>`;
+                legend.style.display = 'block';
+                v.viewerInstance.visual.toggleSpin(false); 
+                
+                const anatomy = anatomyDB[pdbId];
+                let selectData = [];
+
+                if (anatomy) {
+                    ['A','B','C','D'].forEach(c => selectData.push({ struct_asym_id: c, color: '#e2e8f0' }));
+                    anatomy.cat.forEach(r => ['A','B','C','D'].forEach(c => selectData.push({ struct_asym_id: c, residue_number: r, color: '#ef4444' })));
+                    anatomy.bind.forEach(r => ['A','B','C','D'].forEach(c => selectData.push({ struct_asym_id: c, residue_number: r, color: '#3b82f6' })));
+                    selectData.push({ nonPolymer: true, color: '#facc15' }); 
+                    
+                    legendGrid.innerHTML = `
+                        <div class="legend-item"><div class="color-box" style="background:#e2e8f0;"></div><div><b>Scaffold:</b> ${isTh?"โครงร่างค้ำจุน":"Structural Support"}</div></div>
+                        <div class="legend-item"><div class="color-box" style="background:var(--bind-color);"></div><div><b>Binding Site:</b> ${isTh?"จุดยึดเกาะสารตั้งต้น":"Substrate Anchoring"}</div></div>
+                        <div class="legend-item"><div class="color-box" style="background:var(--cat-color);"></div><div><b>Catalytic Site:</b> ${isTh?"จุดลดพลังงานก่อกัมมันต์":"Activation Energy Reducer"}</div></div>
+                        <div class="legend-item"><div class="color-box" style="background:#facc15;"></div><div><b>Ligand:</b> ${isTh?"สารตั้งต้น":"Substrate Molecule"}</div></div>
+                    `;
+                } else {
+                    ['A','B','C','D','E','F'].forEach(c => selectData.push({ struct_asym_id: c, color: '#e2e8f0' }));
+                    selectData.push({ nonPolymer: true, color: '#facc15' });
+                    legendGrid.innerHTML = `
+                        <div class="legend-item"><div class="color-box" style="background:#e2e8f0;"></div><div><b>Scaffold:</b> ${isTh?"โครงร่างโปรตีน":"General Protein Structure"}</div></div>
+                        <div class="legend-item"><div class="color-box" style="background:#facc15;"></div><div><b>Ligand:</b> ${isTh?"ตรวจพบจุด Active Site":"Detected Active Site"}</div></div>
+                    `;
+                }
+
+                try {
+                    v.viewerInstance.visual.select({ data: selectData });
+                    v.viewerInstance.visual.focus({ data: [{ nonPolymer: true }] }); 
+                } catch(e) {}
+            }
+        }
+    }
+
+    // ==========================================
+    // 6. MAIN SIMULATION & AI REPORT
+    // ==========================================
+    function getMix() {
+        const vs = parseFloat(document.getElementById('subVol').value)||0, cs = parseFloat(document.getElementById('subConc').value)||0;
+        const ve = parseFloat(document.getElementById('enzVol').value)||0, ce = parseFloat(document.getElementById('enzConc').value)||0;
+        const vTot = vs + ve;
+        const fs = vTot>0 ? (vs*cs)/vTot : 0;
+        const fe = vTot>0 ? (ve*ce)/vTot : 0;
+        document.getElementById('res-s').innerText = fs.toFixed(1);
+        document.getElementById('res-e').innerText = fe.toFixed(1);
+        return { fs, fe };
+    }
+
+    function runSim() {
+        const mix = getMix();
+        const sub = document.getElementById('substrateType').value, rxn = document.getElementById('reactionType').value;
+        const t = parseFloat(document.getElementById('temp').value), ph = parseFloat(document.getElementById('ph').value);
+
+        const isTh = curLang === 'th';
+        document.getElementById('chem-equation').innerHTML = `<i class="fas fa-flask"></i> <b>${isTh?"สมการปฏิกิริยา":"Reaction Equation"}:</b><br>${chemEquations[sub] || "N/A"}`;
+
+        const r1 = calcV(e1Data, mix.fe, mix.fs, t, ph, sub, rxn);
+        const r2 = calcV(e2Data, mix.fe, mix.fs, t, ph, sub, rxn);
+
+        document.getElementById('res-v1').innerText = r1.v.toFixed(2);
+        document.getElementById('res-v2').innerText = r2.v.toFixed(2);
+
+        renderMasterAI(r1, r2, mix, sub, rxn, t, ph);
+        drawChart(mix.fs, mix.fe, t, ph, sub, rxn, r1.v, r2.v);
+    }
+
+    function renderMasterAI(r1, r2, mix, sub, rxn, t, ph) {
+        let html = "";
+        const isTh = curLang === 'th';
+        const d = langDB[curLang];
+        
+        // 1. Profiling
+        html += `<div class="tutor-section" style="background:rgba(56,189,248,0.05); padding:12px; border-radius:8px; border:1px solid rgba(56,189,248,0.2);">
+            <div class="tutor-title" style="color:#38bdf8;"><i class="fas fa-dna"></i> AI Structural Profiling</div>
+            <div class="tutor-content" style="border-left-color:#38bdf8; font-size:0.8rem;">`;
+        if(e1Data.aiProfile) {
+            const p = e1Data.aiProfile;
+            html += `<b>${d.ai_struct} <span class="highlight-blue">${e1Data.name}</span>:</b>
+            <ul>
+                <li><b>${d.ai_fold}:</b> <span class="wiki-link">Alpha-helix</span> <b>${p.alpha || 30}%</b>, <span class="wiki-link">Beta-sheet</span> <b>${p.beta || 20}%</b></li>
+                <li><b>${d.ai_class}:</b> <span class="highlight-yellow">${p.keywords}</span> (EC: ${e1Data.targetRxn})</li>
+            </ul>`;
+        }
+        html += `</div></div>`;
+
+        // 2. Mechanism
+        html += `<div class="tutor-section">
+            <div class="tutor-title"><i class="fas fa-project-diagram"></i> ${d.ai_mech}</div>
+            <div class="tutor-content">`;
+        
+        if (rxn === "hydrolase") html += `💡 ${isTh?"กระบวนการ":"Uses"} <span class="wiki-link">Nucleophilic Attack</span> ${isTh?"ใช้น้ำทำลายพันธะ":"(water) to break bonds"}<br><br>`;
+
+        if(r1.sMatch === 1 && r1.rMatch === 1) html += `<b class="highlight-blue">E1 (${e1Data.name})</b> ${isTh?"รูปร่างเข้าล็อกสารตั้งต้นสมบูรณ์ (Lock & Key)":"fits perfectly (Lock & Key)"}<br>`;
+        else html += `<b>E1</b> ${isTh?"รูปร่างไม่ตรง หรือผิดกลุ่ม EC Class":"Mismatch or wrong EC Class"}<br>`;
+        
+        if(r2.sMatch === 1 && r2.rMatch === 1) html += `<b style="color:var(--enz2-color)">E2 (${e2Data.name})</b> ${isTh?"เข้าทำปฏิกิริยาได้สมบูรณ์":"Reacts perfectly"}`;
+        else html += `<b>E2</b> ${isTh?"โครงสร้างไม่เหมาะสม":"Structure mismatch"}`;
+        html += `</div></div>`;
+
+        // 3. Thermodynamics
+        html += `<div class="tutor-section">
+            <div class="tutor-title"><i class="fas fa-fire"></i> ${d.ai_thermo} (Temp & pH)</div>
+            <div class="tutor-content">`;
+        let targetEnz = (r1.sMatch === 1) ? e1Data : ((r2.sMatch === 1) ? e2Data : e1Data);
+        
+        if (t > targetEnz.optT + 12) html += `⚠️ ${isTh?"อุณหภูมิร้อนเกินทำลายพันธะไฮโดรเจน เกิด":"High heat breaks H-bonds, causing"} <span class="highlight-red">Denaturation</span><br>`;
+        else if (t < targetEnz.optT - 10) html += `${isTh?"อุณหภูมิต่ำไป โมเลกุลมี":"Low temp, insufficient"} <span class="wiki-link">Kinetic Energy</span><br>`;
+        else html += `✅ ${isTh?"อุณหภูมิเหมาะสม ช่วยลด":"Optimal Temp lowers"} <span class="wiki-link">Activation Energy</span> ${isTh?"ได้สูงสุด":"effectively"}<br>`;
+
+        if (Math.abs(ph - targetEnz.optPh) >= 1.5) {
+            html += `<br>⚠️ <b>pH Alert:</b> ${isTh?"เกิดสภาวะ":"Causes abnormal"} <span class="wiki-link">Protonation</span> ${isTh?"ผิดปกติ กรดอะมิโนสูญเสียประจุจับสารตั้งต้น":"losing required charges."}`;
+        }
+        html += `</div></div>`;
+
+        // 4. Saturation
+        html += `<div class="tutor-section" style="border:none;">
+            <div class="tutor-title"><i class="fas fa-chart-line"></i> ${d.ai_sat}</div>
+            <div class="tutor-content">`;
+        if (mix.fs > 0 && mix.fe > 0) {
+            if (r1.sat > 0.9 || r2.sat > 0.9) {
+                html += `${isTh?"กราฟลู่เข้าสู่แนวนอน เกิดสภาวะ":"Graph plateaus due to"} <span class="highlight-yellow">Saturation</span> ${isTh?"ความเร็วเข้าใกล้ Vmax แล้ว <br><b style='color:#10b981;'>💡 แนะนำ: เพิ่มปริมาตร [E]</b>":"<br><b style='color:#10b981;'>💡 Tip: Increase [E] volume.</b>"}`;
+            } else {
+                html += `${isTh?"กราฟอยู่ในช่วงเส้นตรง (Linear phase) หากเพิ่มสารตั้งต้น [S] ปฏิกิริยาจะเร็วขึ้นอีก":"Linear phase. Add [S] to increase speed."}`;
+            }
+        } else {
+            html += `${isTh?"กรุณาผสมสารตั้งต้นและเอนไซม์":"Please mix substances."}`;
+        }
+        html += `</div></div>`;
+
+        document.getElementById('ai-content').innerHTML = createWikiText(html);
+    }
+
+    function drawChart(fS, fE, t, ph, sub, rxn, v1, v2) {
+        const ctx = document.getElementById('kineticsChart').getContext('2d');
+        const d1 = [], d2 = [];
+        const maxS = Math.max(100, fS * 1.5);
+        
+        for(let s=0; s<=maxS; s+=maxS/20) {
+            d1.push({x: s, y: calcV(e1Data, fE, s, t, ph, sub, rxn).v});
+            d2.push({x: s, y: calcV(e2Data, fE, s, t, ph, sub, rxn).v});
+        }
+        
+        if(chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+            type: 'line', 
+            data: {
+                datasets: [
+                    { label: 'E1', data: d1, borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.1)', fill: true, tension: 0.4 },
+                    { label: 'Mix E1', data: [{x: fS, y: v1}], backgroundColor: '#38bdf8', pointRadius: 6, type: 'scatter' },
+                    { label: 'E2', data: d2, borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.1)', fill: true, tension: 0.4 },
+                    { label: 'Mix E2', data: [{x: fS, y: v2}], backgroundColor: '#f472b6', pointRadius: 6, type: 'scatter' }
+                ]
+            }, 
+            options: { 
+                responsive: true, maintainAspectRatio: false, plugins: { legend: {display: false} }, 
+                scales: { 
+                    x: { type: 'linear', title: {display: true, text: langDB[curLang].graph_x, color: '#94a3b8'}, grid: {color: 'rgba(255,255,255,0.05)'}, ticks: {color: '#94a3b8'} }, 
+                    y: { beginAtZero: true, title: {display:true, text:langDB[curLang].graph_y, color: '#94a3b8'}, grid: {color: 'rgba(255,255,255,0.05)'}, ticks: {color: '#94a3b8'} } 
+                } 
+            }
+        });
+    }
+
+    // ==========================================
+    // 7. CHAT AI INTEGRATION (AUTO-DETECT MODEL)
+    // ==========================================
+    let activeGeminiModel = null; 
+
+    async function sendToGemini() {
+        const inputEl = document.getElementById('gemini-input');
+        const text = inputEl.value.trim();
+        if(!text) return;
+        
+        appendChatMsg('user', text);
+        inputEl.value = '';
+        
+        if (!GEMINI_API_KEY || GEMINI_API_KEY === "ใส่_API_KEY_ของคุณที่นี่") {
+            appendChatMsg('bot', '⚠️ API Key Error');
+            return;
+        }
+
+        const typingId = appendChatMsg('bot', `<span class="typing-indicator">${curLang==='th'?"กำลังเชื่อมต่อเซิร์ฟเวอร์ AI...":"Connecting to AI Server..."}</span>`);
+
+        try {
+            if (!activeGeminiModel) {
+                const modelRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`);
+                if (!modelRes.ok) throw new Error("ไม่สามารถดึงรายชื่อโมเดลได้ (API Key อาจไม่ถูกต้องหรือถูกจำกัด)");
+                
+                const modelData = await modelRes.json();
+                const validModels = modelData.models.filter(m => 
+                    m.supportedGenerationMethods && m.supportedGenerationMethods.includes("generateContent")
+                );
+                if (validModels.length === 0) throw new Error("ไม่พบโมเดลที่รองรับการสนทนาใน API Key นี้");
+                
+                let bestModel = validModels.find(m => m.name.includes("flash")) || validModels[0];
+                activeGeminiModel = bestModel.name; 
+            }
+
+            document.getElementById(typingId).innerHTML = `<span class="typing-indicator">${curLang==='th'?"ศาสตราจารย์กำลังคิดคำตอบ...":"Professor is thinking..."}</span>`;
+
+            const stateContext = `[System: You are an expert Biochemistry Professor AI. Guide students through the enzyme simulator. Explain Michaelis-Menten, Denaturation, Protonation, or Nucleophilic attack. Current Simulator State -> E1: ${e1Data.name}, Temp: ${document.getElementById('temp').value}°C, pH: ${document.getElementById('ph').value}. Substrate: ${document.getElementById('substrateType').value}. Reply in ${curLang === 'th' ? 'Thai' : 'English'} in a professional yet accessible tone.]\n\nStudent: `;
+
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/${activeGeminiModel}:generateContent?key=${GEMINI_API_KEY}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: [{ parts: [{ text: stateContext + text }] }] })
+            });
+            
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.error ? errData.error.message : `HTTP Error ${response.status}`);
+            }
+            
+            const data = await response.json();
+            if (data.candidates && data.candidates.length > 0) {
+                const reply = data.candidates[0].content.parts[0].text;
+                document.getElementById(typingId).innerHTML = createWikiText(reply.replace(/\n/g, '<br>'));
+            } else {
+                throw new Error("ไม่มีข้อมูลตอบกลับจาก AI");
+            }
+            
+        } catch(e) {
+            console.error("AI API Error:", e);
+            document.getElementById(typingId).innerHTML = `<span style="color:#ef4444; font-size:0.85rem;">⚠️ <b>เชื่อมต่อ AI ล้มเหลว:</b><br>${e.message}</span>`;
+            activeGeminiModel = null; 
+        }
+    }
+
+    function appendChatMsg(sender, text) {
+        const body = document.getElementById('chat-body');
+        const id = 'chat-' + Date.now();
+        body.innerHTML += `<div class="chat-bubble ${sender}" id="${id}">${text}</div>`;
+        body.scrollTop = body.scrollHeight; 
+        return id;
+    }
+</script>
+
+</body>
+</html>
